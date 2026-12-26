@@ -1,4 +1,4 @@
-# Version: 1.1.0
+# Version: 1.2.0
 blueprint:
   domain: automation
   name: "🔥 Warmtepomp - stooklijn (DAO + binnentemperatuur)"
@@ -15,8 +15,9 @@ blueprint:
     goedkoop uur, dan schuift de band mee en helpt de compensatie de vloer
     opladen in plaats van het tegen te werken. Zonder referentiethermostaat
     geldt een vaste band. Er wordt alleen geschreven als de waarde verandert,
-    afgerond op de stap van de doel-entiteit en begrensd op het minimum en
-    maximum ervan. Staat de verwarming uit, dan gaan de correctie en de
+    begrensd op het minimum en maximum van de doel-entiteit. De waarde wordt
+    niet op de stap van de doel-entiteit afgerond, alleen op 0,1 K (de
+    resolutie van het Luxtronik-register). Staat de verwarming uit, dan gaan de correctie en de
     helpers terug naar 0. Vervangt een losse compensatie- en schrijfautomation. De
     variabele v_reason in de trace toont de opbouw van de correctie.
 
@@ -255,10 +256,9 @@ variables:
       {{ [v_band_high | float - v_temperature | float, -(max_compensation | float)] | max | round(1) }}
     {% else %}0{% endif %}
   v_total: >
-    {% set stap = state_attr(target_entity, 'step') | float(0.1) %}
     {% set v = v_dao | float(0) + v_compensation | float(0) if v_heating_on | bool else 0 %}
     {% set v = [[v, state_attr(target_entity, 'min') | float(-5)] | max, state_attr(target_entity, 'max') | float(5)] | min %}
-    {{ ((v / stap) | round(0) * stap) | round(1) }}
+    {{ v | round(1) }}
   v_write: >
     {{ is_number(states(target_entity))
        and (states(target_entity) | float - v_total | float) | abs >= 0.05 }}
